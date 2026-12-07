@@ -5,1050 +5,219 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Lane Rush 3D</title>
-
 <style>
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  overflow: hidden;
-  background: #080d16;
-  color: white;
-  font-family: Arial, sans-serif;
-}
-
-canvas {
-  display: block;
-}
-
-#hud {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-}
-
-.top {
-  display: flex;
-  justify-content: space-between;
-  padding: 16px 20px;
-  font-size: 22px;
-  font-weight: bold;
-  text-shadow: 0 2px 8px black;
-}
-
-#help {
-  position: absolute;
-  bottom: 15px;
-  left: 18px;
-  font-size: 13px;
-  color: white;
-  text-shadow: 0 2px 8px black;
-}
-
-#menu {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: #07101de8;
-  z-index: 5;
-}
-
-.panel {
-  width: min(440px, 92vw);
-  padding: 28px;
-  text-align: center;
-  background: #14243a;
-  border: 1px solid #ffffff30;
-  border-radius: 20px;
-}
-
-h1 {
-  font-size: 38px;
-  margin: 0 0 10px;
-  letter-spacing: 2px;
-}
-
-button {
-  padding: 12px 18px;
-  margin: 6px;
-  border: 1px solid #60738f;
-  background: #203b59;
-  color: white;
-  border-radius: 10px;
-  font-weight: bold;
-  cursor: pointer;
-}
-
-button.selected {
-  border: 2px solid #32d9ff;
-  background: #153d52;
-}
-
-#start {
-  width: 100%;
-  background: #079dcc;
-  border: none;
-  font-size: 17px;
-  margin-top: 15px;
-}
-
-#message {
-  color: #b9c8dc;
-  font-size: 13px;
-  min-height: 20px;
-}
-
-#touchControls {
-  display: none;
-  position: fixed;
-  bottom: 20px;
-  left: 0;
-  right: 0;
-  justify-content: space-between;
-  padding: 0 18px;
-  pointer-events: none;
-}
-
-.touchGroup {
-  display: flex;
-  gap: 10px;
-}
-
-.touchButton {
-  width: 65px;
-  height: 65px;
-  border-radius: 50%;
-  font-size: 22px;
-  background: #14243add;
-  border: 1px solid #ffffff70;
-  touch-action: none;
-  pointer-events: auto;
-}
-
-@media (pointer: coarse) {
-  #touchControls {
-    display: flex;
-  }
-
-  #help {
-    display: none;
-  }
-}
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#111;font-family:Arial,sans-serif;color:white}
+canvas{display:block}
+#hud{position:absolute;top:18px;left:18px;z-index:2;font-weight:bold;text-shadow:0 2px 5px #000}
+#score{font-size:27px}
+#speed{font-size:17px;margin-top:6px}
+#help{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);text-align:center;color:white;text-shadow:0 2px 5px #000;font-size:13px}
+#gameover{display:none;position:absolute;inset:0;background:#000b;z-index:5;align-items:center;justify-content:center;text-align:center}
+.panel{background:#171717;padding:35px;border-radius:18px;min-width:260px}
+button{background:#ff4c25;border:0;color:white;padding:13px 25px;border-radius:9px;font-size:16px;font-weight:bold;cursor:pointer}
+#cursor{position:absolute;right:18px;top:18px;color:#ddd;font-size:12px}
 </style>
 </head>
-
 <body>
-
 <div id="hud">
-  <div class="top">
-    <div id="score">SCORE: 0</div>
-    <div id="speed">0 KM/H</div>
-  </div>
-
-  <div id="help">
-    Move mouse to steer · W/↑ accelerate · S/↓ brake · Space pause · R restart
-  </div>
+ <div id="score">SCORE: 0</div>
+ <div id="speed">SPEED: 70 MPH</div>
 </div>
-
-<div id="menu">
-  <div class="panel">
-    <h1 id="title">LANE RUSH</h1>
-    <p>Choose your vehicle</p>
-
-    <button id="carButton" class="selected">
-      🏎️ Sports Car
-    </button>
-
-    <button id="bikeButton">
-      🏍️ Motorcycle
-    </button>
-
-    <p>Move your mouse left and right to steer.</p>
-
-    <button id="start">START DRIVING</button>
-
-    <p id="message">
-      Dodge traffic and survive as long as possible.
-    </p>
-  </div>
+<div id="cursor">Move cursor to steer</div>
+<div id="help">Move your mouse to steer · W / ↑ accelerate · S / ↓ brake</div>
+<div id="gameover">
+ <div class="panel">
+  <h1>CRASH!</h1>
+  <h2 id="finalscore">Score: 0</h2>
+  <button onclick="restart()">PLAY AGAIN</button>
+ </div>
 </div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x87b9dc);
+scene.fog=new THREE.Fog(0x87b9dc,55,190);
 
-<div id="touchControls">
-  <div class="touchGroup">
-    <button class="touchButton" data-key="ArrowLeft">◀</button>
-    <button class="touchButton" data-key="ArrowRight">▶</button>
-  </div>
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,500);
+camera.position.set(0,7,13);
+camera.lookAt(0,0,-15);
 
-  <div class="touchGroup">
-    <button class="touchButton" data-key="ArrowDown">−</button>
-    <button class="touchButton" data-key="ArrowUp">＋</button>
-  </div>
-</div>
-
-<script type="module">
-
-import * as THREE from
-'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-
-// ==========================================
-// SCENE SETUP
-// ==========================================
-
-const scene = new THREE.Scene();
-
-scene.background = new THREE.Color(0x87b4d0);
-
-scene.fog = new THREE.Fog(
-  0x87b4d0,
-  50,
-  190
-);
-
-const camera = new THREE.PerspectiveCamera(
-  65,
-  innerWidth / innerHeight,
-  0.1,
-  350
-);
-
-camera.position.set(0, 7, 14);
-
-const renderer = new THREE.WebGLRenderer({
-  antialias: true
-});
-
-renderer.setSize(innerWidth, innerHeight);
-
-renderer.setPixelRatio(
-  Math.min(devicePixelRatio, 2)
-);
-
-renderer.shadowMap.enabled = true;
-
-renderer.shadowMap.type =
-  THREE.PCFSoftShadowMap;
-
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
 document.body.appendChild(renderer.domElement);
 
-// ==========================================
-// LIGHTING
-// ==========================================
+scene.add(new THREE.HemisphereLight(0xffffff,0x444455,2));
+const sun=new THREE.DirectionalLight(0xffffff,2.2);
+sun.position.set(-8,15,8);
+sun.castShadow=true;
+scene.add(sun);
 
-scene.add(
-  new THREE.HemisphereLight(
-    0xffffff,
-    0x444444,
-    2
-  )
-);
+const mat=(color,roughness=.65)=>new THREE.MeshStandardMaterial({color,roughness});
+const roadMat=mat(0x303238),lineMat=mat(0xffffff),grassMat=mat(0x357b35);
+const road=new THREE.Mesh(new THREE.PlaneGeometry(13,400),roadMat);
+road.rotation.x=-Math.PI/2;road.position.z=-100;road.receiveShadow=true;scene.add(road);
 
-const sunlight = new THREE.DirectionalLight(
-  0xffffff,
-  2
-);
+const grass=new THREE.Mesh(new THREE.PlaneGeometry(500,400),grassMat);
+grass.rotation.x=-Math.PI/2;grass.position.set(0,-.08,-100);scene.add(grass);
 
-sunlight.position.set(-10, 20, 10);
-sunlight.castShadow = true;
-
-scene.add(sunlight);
-
-// ==========================================
-// MATERIALS
-// ==========================================
-
-function makeMaterial(
-  color,
-  roughness = 0.6,
-  metalness = 0
-) {
-  return new THREE.MeshStandardMaterial({
-    color,
-    roughness,
-    metalness
-  });
+for(let x of [-6.5,6.5]){
+ const edge=new THREE.Mesh(new THREE.BoxGeometry(.13,.03,400),lineMat);
+ edge.position.set(x,.02,-100);scene.add(edge);
+}
+const dashes=[];
+for(let z=10;z>-250;z-=10){
+ for(let x of [-2.17,2.17]){
+  const dash=new THREE.Mesh(new THREE.BoxGeometry(.10,.025,4),lineMat);
+  dash.position.set(x,.025,z);scene.add(dash);dashes.push(dash);
+ }
 }
 
-const roadMaterial = makeMaterial(0x292e35);
-const grassMaterial = makeMaterial(0x4b8050);
-const lineMaterial = makeMaterial(0xffffff);
-const glassMaterial = makeMaterial(0x142b3b, 0.25, 0.2);
-const tireMaterial = makeMaterial(0x101010);
-
-// ==========================================
-// ROAD
-// ==========================================
-
-const road = new THREE.Mesh(
-  new THREE.PlaneGeometry(16, 320),
-  roadMaterial
-);
-
-road.rotation.x = -Math.PI / 2;
-road.position.z = -115;
-road.receiveShadow = true;
-
-scene.add(road);
-
-const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(260, 360),
-  grassMaterial
-);
-
-ground.rotation.x = -Math.PI / 2;
-ground.position.set(0, -0.05, -110);
-
-scene.add(ground);
-
-// Road markings
-
-const markings = new THREE.Group();
-
-scene.add(markings);
-
-for (let z = -260; z < 25; z += 12) {
-
-  for (const x of [-2.67, 2.67]) {
-
-    const dash = new THREE.Mesh(
-      new THREE.BoxGeometry(0.12, 0.03, 5.5),
-      lineMaterial
-    );
-
-    dash.position.set(x, 0.03, z);
-
-    markings.add(dash);
+function makeCar(color){
+ const group=new THREE.Group();
+ const body=new THREE.Mesh(new THREE.BoxGeometry(1.75,.55,3.5),mat(color,.3));
+ body.position.y=.68;body.castShadow=true;group.add(body);
+ const hood=new THREE.Mesh(new THREE.BoxGeometry(1.65,.22,1.1),mat(color,.3));
+ hood.position.set(0,.98,-1.05);group.add(hood);
+ const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.3,.68,1.55),mat(0x152536,.2));
+ cabin.position.set(0,1.18,.1);group.add(cabin);
+ const roof=new THREE.Mesh(new THREE.BoxGeometry(1.18,.12,1.25),mat(color,.3));
+ roof.position.set(0,1.55,.1);group.add(roof);
+ const bumper=new THREE.Mesh(new THREE.BoxGeometry(1.65,.22,.18),mat(0x111111));
+ bumper.position.set(0,.48,-1.78);group.add(bumper);
+ for(let x of [-.72,.72]){
+  for(let z of [-1.15,1.15]){
+   const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.22,16),mat(0x111111));
+   wheel.rotation.z=Math.PI/2;wheel.position.set(x,.42,z);group.add(wheel);
   }
+  const light=new THREE.Mesh(new THREE.BoxGeometry(.28,.15,.08),mat(0xffe6aa));
+  light.position.set(x,.75,-1.77);group.add(light);
+ }
+ return group;
 }
 
-// Road edges
+const player=makeCar(0xe52b20);
+player.position.set(0,0,5);
+scene.add(player);
 
-for (const x of [-7.8, 7.8]) {
+const traffic=[];
+const colors=[0x1687dc,0xf4d03f,0xffffff,0x222222,0x8e44ad,0x22aa66];
+function spawnTraffic(z){
+ const car=makeCar(colors[Math.floor(Math.random()*colors.length)]);
+ const lane=[-4.3,-2.15,0,2.15,4.3][Math.floor(Math.random()*5)];
+ car.position.set(lane,0,z);
+ scene.add(car);
+ traffic.push({mesh:car,speed:Math.random()*9+10});
+}
+for(let i=0;i<9;i++)spawnTraffic(-25-i*27);
 
-  const edge = new THREE.Mesh(
-    new THREE.BoxGeometry(0.18, 0.04, 320),
-    lineMaterial
-  );
-
-  edge.position.set(x, 0.04, -115);
-
-  scene.add(edge);
+const trees=[];
+for(let i=0;i<70;i++){
+ for(let side of [-1,1]){
+  const g=new THREE.Group();
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.12,.2,1.5,7),mat(0x694323));
+  trunk.position.y=.75;g.add(trunk);
+  const leaves=new THREE.Mesh(new THREE.ConeGeometry(.9,2.8,8),mat(0x145d26));
+  leaves.position.y=2.6;g.add(leaves);
+  g.position.set(side*(10+Math.random()*5),0,-i*9);
+  scene.add(g);trees.push(g);
+ }
 }
 
-// ==========================================
-// ROADSIDE SCENERY
-// ==========================================
-
-const scenery = [];
-
-for (let i = 0; i < 42; i++) {
-
-  for (const side of [-1, 1]) {
-
-    const tree = new THREE.Group();
-
-    const trunk = new THREE.Mesh(
-      new THREE.CylinderGeometry(
-        0.16,
-        0.22,
-        2,
-        7
-      ),
-      makeMaterial(0x59432c)
-    );
-
-    trunk.position.y = 1;
-
-    tree.add(trunk);
-
-    const crown = new THREE.Mesh(
-      new THREE.ConeGeometry(1.1, 3, 7),
-      makeMaterial(0x245d39)
-    );
-
-    crown.position.y = 3;
-
-    tree.add(crown);
-
-    tree.position.set(
-      side * (11 + Math.random() * 9),
-      0,
-      -i * 8 - 10
-    );
-
-    scene.add(tree);
-
-    scenery.push(tree);
-  }
-}
-
-// ==========================================
-// VEHICLE CREATION
-// ==========================================
-
-function makeVehicle(type, color) {
-
-  const group = new THREE.Group();
-
-  if (type === "bike") {
-
-    // Motorcycle body
-
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(0.35, 0.5, 1.6),
-      makeMaterial(color, 0.3, 0.3)
-    );
-
-    body.position.y = 0.9;
-
-    group.add(body);
-
-    // Fuel tank
-
-    const tank = new THREE.Mesh(
-      new THREE.SphereGeometry(0.4, 16, 12),
-      makeMaterial(color, 0.3, 0.3)
-    );
-
-    tank.scale.set(0.8, 0.7, 1.2);
-    tank.position.set(0, 1.2, 0);
-
-    group.add(tank);
-
-    // Wheels
-
-    for (const z of [-0.75, 0.75]) {
-
-      const wheel = new THREE.Mesh(
-        new THREE.TorusGeometry(
-          0.34,
-          0.09,
-          10,
-          24
-        ),
-        tireMaterial
-      );
-
-      wheel.rotation.y = Math.PI / 2;
-      wheel.position.set(0, 0.35, z);
-
-      group.add(wheel);
-    }
-
-    // Rider
-
-    const rider = new THREE.Mesh(
-      new THREE.SphereGeometry(0.32, 12, 12),
-      makeMaterial(0x202b3c)
-    );
-
-    rider.position.set(0, 1.85, 0.1);
-
-    group.add(rider);
-
-  } else {
-
-    // Car body
-
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(1.8, 0.58, 3.7),
-      makeMaterial(color, 0.3, 0.4)
-    );
-
-    body.position.y = 0.68;
-
-    group.add(body);
-
-    // Hood
-
-    const hood = new THREE.Mesh(
-      new THREE.BoxGeometry(1.68, 0.28, 1.1),
-      makeMaterial(color, 0.3, 0.3)
-    );
-
-    hood.position.set(0, 0.91, -1.15);
-
-    group.add(hood);
-
-    // Cabin
-
-    const cabin = new THREE.Mesh(
-      new THREE.BoxGeometry(1.4, 0.65, 1.65),
-      glassMaterial
-    );
-
-    cabin.position.set(0, 1.15, 0.1);
-
-    group.add(cabin);
-
-    // Wheels
-
-    for (const x of [-0.96, 0.96]) {
-
-      for (const z of [-1.2, 1.2]) {
-
-        const wheel = new THREE.Mesh(
-          new THREE.CylinderGeometry(
-            0.34,
-            0.34,
-            0.18,
-            16
-          ),
-          tireMaterial
-        );
-
-        wheel.rotation.z = Math.PI / 2;
-        wheel.position.set(x, 0.42, z);
-
-        group.add(wheel);
-      }
-    }
-
-    // Rear spoiler
-
-    const spoiler = new THREE.Mesh(
-      new THREE.BoxGeometry(1.6, 0.09, 0.25),
-      tireMaterial
-    );
-
-    spoiler.position.set(0, 1.2, 1.7);
-
-    group.add(spoiler);
-  }
-
-  group.traverse(object => {
-    if (object.isMesh) {
-      object.castShadow = true;
-    }
-  });
-
-  return group;
-}
-
-// ==========================================
-// PLAYER VEHICLE
-// ==========================================
-
-let vehicleType = "car";
-
-const playerRoot = new THREE.Group();
-
-scene.add(playerRoot);
-
-let player;
-
-function buildPlayer() {
-
-  while (playerRoot.children.length) {
-
-    playerRoot.remove(
-      playerRoot.children[0]
-    );
-  }
-
-  player = makeVehicle(
-    vehicleType,
-    vehicleType === "bike"
-      ? 0x19c4dd
-      : 0x12a6ed
-  );
-
-  playerRoot.add(player);
-
-  playerRoot.position.set(0, 0, 5);
-
-  playerRoot.rotation.set(0, 0, 0);
-}
-
-buildPlayer();
-
-// ==========================================
-// TRAFFIC
-// ==========================================
-
-const traffic = [];
-
-const trafficColors = [
-  0xe74c3c,
-  0xf0b52c,
-  0x8e65d5,
-  0xeeeeee,
-  0x222b39,
-  0x35a66a
-];
-
-function spawnTraffic(z = -100) {
-
-  const type = Math.random() < 0.2
-    ? "bike"
-    : "car";
-
-  const color = trafficColors[
-    Math.floor(Math.random() * trafficColors.length)
-  ];
-
-  const vehicle = makeVehicle(type, color);
-
-  vehicle.position.set(
-    (Math.random() * 2 - 1) * 6.1,
-    0,
-    z
-  );
-
-  vehicle.userData = {
-    type,
-    speed: 12 + Math.random() * 17,
-    passed: false
-  };
-
-  scene.add(vehicle);
-
-  traffic.push(vehicle);
-}
-
-for (let i = 0; i < 9; i++) {
-  spawnTraffic(-25 - i * 24);
-}
-
-// ==========================================
-// INPUT
-// ==========================================
-
-const keys = {};
-
-let cursorX = 0;
-let mouseActive = false;
-
-function updateCursor(event) {
-
-  if (event.pointerType !== "mouse") return;
-
-  mouseActive = true;
-
-  const normalized =
-    (event.clientX / innerWidth) * 2 - 1;
-
-  cursorX = THREE.MathUtils.clamp(
-    normalized * 6.5,
-    -6.5,
-    6.5
-  );
-}
-
-addEventListener("pointermove", updateCursor);
-
-addEventListener("pointerleave", () => {
-  mouseActive = false;
+let targetX=0,playerX=0,velocityX=0;
+let score=0,speed=70,gameActive=true;
+let mouseX=0,keys={};
+let lastTime=performance.now();
+
+window.addEventListener("mousemove",e=>{
+ mouseX=(e.clientX/innerWidth-.5)*2;
+ targetX=THREE.MathUtils.clamp(mouseX*5.1,-5.0,5.0);
 });
+window.addEventListener("touchmove",e=>{
+ if(e.touches.length) {
+  mouseX=(e.touches[0].clientX/innerWidth-.5)*2;
+  targetX=THREE.MathUtils.clamp(mouseX*5.1,-5,5);
+ }
+},{passive:true});
+window.addEventListener("keydown",e=>keys[e.key.toLowerCase()]=true);
+window.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
 
-addEventListener("keydown", event => {
+function crash(){
+ gameActive=false;
+ document.getElementById("finalscore").textContent="Score: "+Math.floor(score);
+ document.getElementById("gameover").style.display="flex";
+}
 
-  keys[event.key.toLowerCase()] = true;
+function restart(){
+ score=0;speed=70;playerX=0;targetX=0;velocityX=0;
+ player.position.x=0;
+ traffic.forEach((t,i)=>t.mesh.position.z=-25-i*27);
+ document.getElementById("gameover").style.display="none";
+ gameActive=true;
+ lastTime=performance.now();
+}
 
-  if (
-    event.code === "Space" &&
-    playing &&
-    !dead
-  ) {
-    paused = !paused;
+function animate(now){
+ requestAnimationFrame(animate);
+ const dt=Math.min((now-lastTime)/1000,.04);
+ lastTime=now;
+ if(gameActive){
+  const accelerating=keys["w"]||keys["arrowup"];
+  const braking=keys["s"]||keys["arrowdown"];
+  speed=THREE.MathUtils.clamp(speed+(accelerating?25:0)-(braking?45:0)-3*dt,35,180);
+  const move=speed/70;
+
+  // Responsive cursor steering: strong acceleration toward the cursor,
+  // with damping to keep the car stable at high speed.
+  const error=targetX-playerX;
+  velocityX+=error*19*dt;
+  velocityX*=Math.pow(.055,dt);
+  playerX+=velocityX*dt*5.2;
+  playerX=THREE.MathUtils.clamp(playerX,-5.15,5.15);
+
+  player.position.x=playerX;
+  const steering=THREE.MathUtils.clamp(velocityX*.055,-.45,.45);
+  player.rotation.y=-steering;
+  player.rotation.z=-steering*.18;
+
+  camera.position.x+=(playerX*.22-camera.position.x)*dt*2.5;
+  camera.lookAt(playerX*.12,0,-15);
+
+  for(const dash of dashes){
+   dash.position.z+=speed/70*dt*48;
+   if(dash.position.z>15)dash.position.z-=260;
+  }
+  for(const tree of trees){
+   tree.position.z+=speed/70*dt*48;
+   if(tree.position.z>18)tree.position.z-=630;
   }
 
-  if (event.key.toLowerCase() === "r" && dead) {
-    resetGame();
+  for(const t of traffic){
+   t.mesh.position.z+=((speed/70)*22-t.speed)*dt;
+   if(t.mesh.position.z>15){
+    t.mesh.position.z=-210-Math.random()*45;
+    t.mesh.position.x=[-4.3,-2.15,0,2.15,4.3][Math.floor(Math.random()*5)];
+    score+=10;
+   }
+   const dx=Math.abs(t.mesh.position.x-player.position.x);
+   const dz=Math.abs(t.mesh.position.z-player.position.z);
+   if(dx<1.45&&dz<2.45)crash();
   }
+  score+=dt*speed*.15;
+  document.getElementById("score").textContent="SCORE: "+Math.floor(score);
+  document.getElementById("speed").textContent="SPEED: "+Math.floor(speed)+" MPH";
+ }
+ renderer.render(scene,camera);
+}
+requestAnimationFrame(animate);
+
+window.addEventListener("resize",()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
 });
-
-addEventListener("keyup", event => {
-  keys[event.key.toLowerCase()] = false;
-});
-
-// Mobile buttons
-
-document.querySelectorAll(".touchButton").forEach(button => {
-
-  const key = button.dataset.key.toLowerCase();
-
-  button.addEventListener("pointerdown", event => {
-    event.preventDefault();
-    keys[key] = true;
-  });
-
-  for (const name of [
-    "pointerup",
-    "pointercancel",
-    "pointerleave"
-  ]) {
-    button.addEventListener(name, () => {
-      keys[key] = false;
-    });
-  }
-});
-
-// ==========================================
-// GAME STATE
-// ==========================================
-
-let playing = false;
-let paused = false;
-let dead = false;
-
-let score = 0;
-let speed = 0;
-
-let heading = 0;
-let lateralVelocity = 0;
-
-const menu = document.querySelector("#menu");
-const message = document.querySelector("#message");
-
-function selectVehicle(type) {
-
-  vehicleType = type;
-
-  document.querySelector("#carButton")
-    .classList.toggle("selected", type === "car");
-
-  document.querySelector("#bikeButton")
-    .classList.toggle("selected", type === "bike");
-
-  buildPlayer();
-}
-
-document.querySelector("#carButton").onclick = () => {
-  selectVehicle("car");
-};
-
-document.querySelector("#bikeButton").onclick = () => {
-  selectVehicle("bike");
-};
-
-// ==========================================
-// START / RESTART
-// ==========================================
-
-function resetGame() {
-
-  score = 0;
-  speed = 0;
-
-  heading = 0;
-  lateralVelocity = 0;
-
-  dead = false;
-  paused = false;
-
-  playerRoot.position.x = 0;
-  playerRoot.rotation.set(0, 0, 0);
-
-  traffic.forEach(vehicle => {
-    scene.remove(vehicle);
-  });
-
-  traffic.length = 0;
-
-  for (let i = 0; i < 9; i++) {
-    spawnTraffic(-25 - i * 24);
-  }
-
-  document.querySelector("#title").textContent =
-    "LANE RUSH";
-
-  document.querySelector("#start").textContent =
-    "START DRIVING";
-
-  message.textContent =
-    "Dodge traffic and survive as long as possible.";
-
-  playing = true;
-
-  menu.style.display = "none";
-}
-
-document.querySelector("#start").onclick = resetGame;
-
-// ==========================================
-// CRASH
-// ==========================================
-
-function crash() {
-
-  dead = true;
-  playing = false;
-
-  menu.style.display = "grid";
-
-  document.querySelector("#title").textContent =
-    "CRASHED";
-
-  document.querySelector("#start").textContent =
-    "TRY AGAIN";
-
-  message.textContent =
-    "Final score: " + Math.floor(score);
-}
-
-// ==========================================
-// GAME PHYSICS
-// ==========================================
-
-const clock = new THREE.Clock();
-
-function update(dt) {
-
-  if (playing && !paused && !dead) {
-
-    // Acceleration and braking
-
-    const accelerating =
-      keys["w"] || keys["arrowup"];
-
-    const braking =
-      keys["s"] || keys["arrowdown"];
-
-    speed = THREE.MathUtils.clamp(
-      speed +
-      (accelerating ? 27 : braking ? -48 : -7) * dt,
-      0,
-      62
-    );
-
-    const forwardSpeed = 5 + speed * 1.35;
-
-    // ======================================
-    // CURSOR-FOLLOW STEERING
-    // ======================================
-
-    const targetX = mouseActive
-      ? cursorX
-      : playerRoot.position.x;
-
-    const positionError =
-      targetX - playerRoot.position.x;
-
-    const desiredLateralSpeed =
-      THREE.MathUtils.clamp(
-        positionError * 2.2 - lateralVelocity * 0.65,
-        -8,
-        8
-      );
-
-    lateralVelocity = THREE.MathUtils.damp(
-      lateralVelocity,
-      desiredLateralSpeed,
-      3.0,
-      dt
-    );
-
-    // Vehicle turns into its path.
-
-    const lateralRatio =
-      THREE.MathUtils.clamp(
-        lateralVelocity / Math.max(forwardSpeed, 1),
-        -0.7,
-        0.7
-      );
-
-    const desiredHeading = -Math.atan(lateralRatio);
-
-    heading = THREE.MathUtils.damp(
-      heading,
-      desiredHeading,
-      4.5,
-      dt
-    );
-
-    // Move vehicle.
-
-    playerRoot.position.x +=
-      lateralVelocity * dt;
-
-    // Road boundary.
-
-    const roadLimit = 7.05;
-
-    if (playerRoot.position.x > roadLimit) {
-      playerRoot.position.x = roadLimit;
-      lateralVelocity = Math.min(0, lateralVelocity);
-    }
-
-    if (playerRoot.position.x < -roadLimit) {
-      playerRoot.position.x = -roadLimit;
-      lateralVelocity = Math.max(0, lateralVelocity);
-    }
-
-    // Vehicle rotation.
-
-    playerRoot.rotation.y = heading;
-
-    const lean = vehicleType === "bike"
-      ? 0.65
-      : 0.18;
-
-    player.rotation.z = THREE.MathUtils.damp(
-      player.rotation.z,
-      -lateralVelocity * 0.045 * lean,
-      5,
-      dt
-    );
-
-    // ======================================
-    // WORLD MOVEMENT
-    // ======================================
-
-    const flow = forwardSpeed;
-
-    markings.position.z =
-      (markings.position.z + flow * dt) % 12;
-
-    scenery.forEach(tree => {
-
-      tree.position.z += flow * dt;
-
-      if (tree.position.z > 18) {
-        tree.position.z = -320;
-      }
-    });
-
-    // ======================================
-    // TRAFFIC MOVEMENT
-    // ======================================
-
-    for (let i = traffic.length - 1; i >= 0; i--) {
-
-      const vehicle = traffic[i];
-
-      vehicle.position.z +=
-        (flow - vehicle.userData.speed) * dt;
-
-      if (
-        vehicle.position.z > 13 &&
-        !vehicle.userData.passed
-      ) {
-        vehicle.userData.passed = true;
-        score += 100;
-      }
-
-      // Collision detection.
-
-      const dx = Math.abs(
-        vehicle.position.x - playerRoot.position.x
-      );
-
-      const dz = Math.abs(
-        vehicle.position.z - playerRoot.position.z
-      );
-
-      const width =
-        (vehicleType === "bike" ? 0.55 : 1.0) +
-        (vehicle.userData.type === "bike" ? 0.35 : 1.0);
-
-      if (dx < width * 0.62 && dz < 2.15) {
-        crash();
-      }
-
-      if (vehicle.position.z > 24) {
-
-        scene.remove(vehicle);
-
-        traffic.splice(i, 1);
-      }
-    }
-
-    while (traffic.length < 9) {
-      spawnTraffic(-170 - Math.random() * 80);
-    }
-
-    score += speed * dt * 0.55;
-  }
-
-  // ======================================
-  // CAMERA
-  // ======================================
-
-  const cameraDistance =
-    13 -
-    (speed / 62) * 3.5 +
-    (keys["s"] || keys["arrowdown"] ? 1.2 : 0);
-
-  camera.position.x = THREE.MathUtils.damp(
-    camera.position.x,
-    playerRoot.position.x * 0.28,
-    3,
-    dt
-  );
-
-  camera.position.z = THREE.MathUtils.damp(
-    camera.position.z,
-    cameraDistance,
-    2.2,
-    dt
-  );
-
-  camera.position.y = THREE.MathUtils.damp(
-    camera.position.y,
-    7 - speed / 62,
-    2,
-    dt
-  );
-
-  camera.fov = THREE.MathUtils.damp(
-    camera.fov,
-    65 + (speed / 62) * 9,
-    2,
-    dt
-  );
-
-  camera.updateProjectionMatrix();
-
-  camera.lookAt(
-    playerRoot.position.x * 0.35,
-    1,
-    -12
-  );
-
-  // HUD
-
-  document.querySelector("#score").textContent =
-    "SCORE: " + Math.floor(score);
-
-  document.querySelector("#speed").textContent =
-    Math.round(speed * 3.6) + " KM/H";
-}
-
-// ==========================================
-// MAIN LOOP
-// ==========================================
-
-function animate() {
-
-  requestAnimationFrame(animate);
-
-  const dt = Math.min(clock.getDelta(), 0.04);
-
-  update(dt);
-
-  renderer.render(scene, camera);
-}
-
-animate();
-
-// ==========================================
-// RESIZE
-// ==========================================
-
-addEventListener("resize", () => {
-
-  camera.aspect = innerWidth / innerHeight;
-
-  camera.updateProjectionMatrix();
-
-  renderer.setSize(innerWidth, innerHeight);
-});
-
 </script>
-
 </body>
 </html>
-
